@@ -19,6 +19,15 @@ CARET_FLAG_NO_EVENT = app.CARET_OPTION_NO_EVENT if app.app_api_version()>='1.0.4
 
 fn_config = 'cuda_hilite_occurrences.json'
 
+__options_loaded = False
+
+def ensure_loaded(msg):
+    global __options_loaded
+    if not __options_loaded:
+        print('Hi_Occurrences: load_ops from', msg)
+        do_load_ops()
+        __options_loaded = True
+
 # Save current occurrences result, if user execute select_all command, Cud does
 # not need to recall app.EDACTION_FIND_ALL function
 occurrences = ()
@@ -66,7 +75,8 @@ def get_area_lines(ed_self, x, y, w, h):
 
 
 def do_load_ops():
-    meta_def    = lambda op: [it['def'] for it in opt.META_OPT if it['opt']==op][0]
+    meta_def_dict = {it['opt']: it['def'] for it in opt.META_OPT}
+    meta_def = lambda op: meta_def_dict.get(op)
 
     opt.MIN_LEN                = get_opt('min_len',             meta_def('min_len'))
     opt.MAX_LINES              = get_opt('max_lines',           meta_def('max_lines'))
@@ -148,10 +158,12 @@ def get_hi_full_doc(ed):
 
 class Command:
     def __init__(self):
-        do_load_ops()
+        if opt.VISIBLE_FALLBACK:
+            app.app_proc(app.PROC_EVENTS_SUB, 'cuda_hilite_occurrences;on_scroll;;')
 
     @staticmethod
     def config():
+        ensure_loaded('config')
 
         try:
             import cuda_options_editor as op_ed
@@ -169,20 +181,21 @@ class Command:
         do_load_ops()
 
     def on_state(self, ed_self, state):
-
         if state == app.APPSTATE_THEME_SYNTAX:
+            ensure_loaded('on_state')
             do_update_colors()
             self.on_caret(ed)
 
     def work(self, ed_self):
-        #global time_start
-        #time_start = time.time()
+        ensure_loaded('work')
 
         res = process_ocurrences(ed_self)
         if res:
             paint_occurrences(ed_self, res)
 
     def on_caret(self, ed_self):
+        ensure_loaded('on_caret')
+
         global occurrences
         global in_on_caret
 
@@ -211,9 +224,12 @@ class Command:
         in_on_caret = False
 
     def on_change_slow(self, ed_self):
+        ensure_loaded('on_change_slow')
         self.work(ed_self)
 
     def on_scroll(self, ed_self):
+        ensure_loaded('on_scroll')
+
         global occurrences
         global disable_status_msgs
 
@@ -226,6 +242,8 @@ class Command:
             disable_status_msgs = False
 
     def select_all(self):
+        ensure_loaded('select_all')
+
         global on_event_disabled
 
         res = process_ocurrences(ed, sel_occurrences=True)
@@ -247,15 +265,19 @@ class Command:
         on_event_disabled = False
 
     def move_prev(self):
+        ensure_loaded('move_prev')
         move_caret(Moves.MOVE_PREV)
 
     def move_next(self):
+        ensure_loaded('move_next')
         move_caret(Moves.MOVE_NEXT)
 
     def move_first(self):
+        ensure_loaded('move_first')
         move_caret(Moves.MOVE_FIRST)
 
     def move_last(self):
+        ensure_loaded('move_last')
         move_caret(Moves.MOVE_LAST)
 
 

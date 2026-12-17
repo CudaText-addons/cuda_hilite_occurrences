@@ -8,7 +8,7 @@ api=1.0.471
 
 [item1]
 section=events
-events=on_caret,on_state,on_change_slow
+events=on_caret,on_change_slow,on_state~
 
 [item2]
 section=commands

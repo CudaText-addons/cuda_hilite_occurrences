@@ -1,3 +1,6 @@
+2026.12.17
++ add: run more lazily: if CudaText runs w/o documents or with caret at (0,0) then plugin is not loaded
+
 2026.09.12
 - fix: regress because of changed app API: marks were not visible on _micromap_
 
