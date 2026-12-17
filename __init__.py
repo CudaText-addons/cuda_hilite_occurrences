@@ -15,18 +15,8 @@ _ = get_translation(__file__)  # I18N
 NONWORD_DEF = '''-+*=/\\()[]{}<>"'.,:;~?!@#$%^&|`…'''
 NONWORD = {}
 MARKTAG = 101 # we need fixed value # app.app_proc(app.PROC_GET_UNIQUE_TAG, '')
-CARET_FLAG_NO_EVENT = app.CARET_OPTION_NO_EVENT if app.app_api_version()>='1.0.462' else 0
 
 fn_config = 'cuda_hilite_occurrences.json'
-
-__options_loaded = False
-
-def ensure_loaded(msg):
-    global __options_loaded
-    if not __options_loaded:
-        print('Hi_Occurrences: load_ops from', msg)
-        do_load_ops()
-        __options_loaded = True
 
 # Save current occurrences result, if user execute select_all command, Cud does
 # not need to recall app.EDACTION_FIND_ALL function
@@ -158,13 +148,9 @@ def get_hi_full_doc(ed):
 
 class Command:
     def __init__(self):
-        if opt.VISIBLE_FALLBACK:
-            app.app_proc(app.PROC_EVENTS_SUB, 'cuda_hilite_occurrences;on_scroll;;')
+        do_load_ops()
 
-    @staticmethod
-    def config():
-        ensure_loaded('config')
-
+    def config(self):
         try:
             import cuda_options_editor as op_ed
         except ImportError:
@@ -182,20 +168,15 @@ class Command:
 
     def on_state(self, ed_self, state):
         if state == app.APPSTATE_THEME_SYNTAX:
-            ensure_loaded('on_state')
             do_update_colors()
             self.on_caret(ed)
 
     def work(self, ed_self):
-        ensure_loaded('work')
-
         res = process_ocurrences(ed_self)
         if res:
             paint_occurrences(ed_self, res)
 
     def on_caret(self, ed_self):
-        ensure_loaded('on_caret')
-
         global occurrences
         global in_on_caret
 
@@ -224,17 +205,13 @@ class Command:
         in_on_caret = False
 
     def on_change_slow(self, ed_self):
-        ensure_loaded('on_change_slow')
         self.work(ed_self)
 
     def on_scroll(self, ed_self):
-        ensure_loaded('on_scroll')
-
         global occurrences
         global disable_status_msgs
 
         occurrences = ()
-
         try:
             disable_status_msgs = True
             self.work(ed_self)
@@ -242,8 +219,6 @@ class Command:
             disable_status_msgs = False
 
     def select_all(self):
-        ensure_loaded('select_all')
-
         global on_event_disabled
 
         res = process_ocurrences(ed, sel_occurrences=True)
@@ -257,27 +232,23 @@ class Command:
 
         on_event_disabled = True
         # Cleaning previous carets if exists
-        ed.set_caret(x0, y0, -1, -1, options=CARET_FLAG_NO_EVENT)
+        ed.set_caret(x0, y0, -1, -1, options=app.CARET_OPTION_NO_EVENT)
         for item in items:
-            ed.set_caret(item[0] + nlen, item[1], item[0], item[1], app.CARET_ADD, options=CARET_FLAG_NO_EVENT)
+            ed.set_caret(item[0] + nlen, item[1], item[0], item[1], app.CARET_ADD, options=app.CARET_OPTION_NO_EVENT)
 
         app.msg_status(_('Matches selected: {}').format(ncount))
         on_event_disabled = False
 
     def move_prev(self):
-        ensure_loaded('move_prev')
         move_caret(Moves.MOVE_PREV)
 
     def move_next(self):
-        ensure_loaded('move_next')
         move_caret(Moves.MOVE_NEXT)
 
     def move_first(self):
-        ensure_loaded('move_first')
         move_caret(Moves.MOVE_FIRST)
 
     def move_last(self):
-        ensure_loaded('move_last')
         move_caret(Moves.MOVE_LAST)
 
 
@@ -417,7 +388,7 @@ def find_visible_occurrences(ed_self: app.Editor, text, case_sensitive, whole_wo
                 x_to,
                 y,
                 app.CARET_SET_ONE,
-                options=app.CARET_OPTION_NO_SCROLL+CARET_FLAG_NO_EVENT
+                options=app.CARET_OPTION_NO_SCROLL+app.CARET_OPTION_NO_EVENT
                 )
             #print("wrap off; caret: {}, text: '{}', opts: '{}'".format(ed_self.get_carets(), text, opts))
             # API cannot find in multi-selections, so find in each selection
@@ -425,7 +396,7 @@ def find_visible_occurrences(ed_self: app.Editor, text, case_sensitive, whole_wo
 
     else: # wrap=on
         x2 = ed_self.get_line_len(line_btm) or 0
-        opt = app.CARET_OPTION_NO_SCROLL+CARET_FLAG_NO_EVENT
+        opt = app.CARET_OPTION_NO_SCROLL+app.CARET_OPTION_NO_EVENT
         ed_self.set_caret(
             0,
             line_top,
@@ -444,11 +415,11 @@ def find_visible_occurrences(ed_self: app.Editor, text, case_sensitive, whole_wo
     # restore old caret(s)
     if len(old_carets)==1:
         x, y, x2, y2 = old_carets[0]
-        ed_self.set_caret(x, y, x2, y2, options=app.CARET_OPTION_NO_SCROLL+CARET_FLAG_NO_EVENT)
+        ed_self.set_caret(x, y, x2, y2, options=app.CARET_OPTION_NO_SCROLL+app.CARET_OPTION_NO_EVENT)
     else:
-        ed_self.set_caret(0, 0, -1, -1, app.CARET_DELETE_ALL, options=CARET_FLAG_NO_EVENT)
+        ed_self.set_caret(0, 0, -1, -1, app.CARET_DELETE_ALL, options=app.CARET_OPTION_NO_EVENT)
         for x, y, x2, y2 in old_carets:
-            ed_self.set_caret(x, y, x2, y2, app.CARET_ADD, options=app.CARET_OPTION_NO_SCROLL+CARET_FLAG_NO_EVENT)
+            ed_self.set_caret(x, y, x2, y2, app.CARET_ADD, options=app.CARET_OPTION_NO_SCROLL+app.CARET_OPTION_NO_EVENT)
 
     in_on_caret = False
     return res
@@ -575,7 +546,7 @@ def move_caret(mode):
 
     on_event_disabled = True
     occurrences = (items, text, is_selection, x0, y0)
-    ed.set_caret(x0, y0, -1, -1) #, options=CARET_FLAG_NO_EVENT)
+    ed.set_caret(x0, y0, -1, -1) #, options=app.CARET_OPTION_NO_EVENT)
     ed.focus()
 
     paint_occurrences(ed, occurrences)
